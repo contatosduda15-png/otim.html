@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Solicitação de Férias</title>
+<style>
+  /* Reset básico */
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0; padding: 20px;
+    background-color: #121212;
+    color: #eee;
+    transition: background-color 0.3s, color 0.3s;
+  }
+  .light-mode {
+    background-color: #fff;
+    color: #222;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px;
+  }
+  h1 {
+    color: #f44336; /* vermelho */
+  }
+  label {
+    display: block;
+    margin-top: 15px;
+    margin-bottom: 6px;
+  }
+  select, input[type="date"], input[type="number"], input[type="checkbox"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 2px solid #f44336;
+    border-radius: 4px;
+    background-color: transparent;
+    color: inherit;
+    font-size: 1rem;
+    transition: background-color 0.3s;
+  }
+  select:focus, input[type="date"]:focus, input[type="number"]:focus {
+    outline: none;
+    background-color: rgba(244,67,54,0.1);
+  }
+  input[type="checkbox"] {
+    width: auto;
+    margin-right: 10px;
+  }
+  .checkbox-label {
+    display: flex; align-items: center;
+    margin-top: 10px;
+  }
+  button {
+    margin-top: 25px;
+    background-color: #f44336;
+    border: none;
+    padding: 12px 25px;
+    color: white;
+    font-weight: 700;
+    font-size: 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+  }
+  button:hover {
+    background-color: #c0392b;
+  }
+  .toggle-lang {
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-size: 1rem;
+    color: #f44336;
+  }
+  .dark-mode-toggle {
+    margin-left: 10px;
+    cursor: pointer;
+  }
+  .hidden {
+    display: none;
+  }
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .info-msg {
+    font-size: 0.9rem;
+    color: #ccc;
+    margin-top: 5px;
+  }
+  .error {
+    color: #ff6b6b;
+    font-weight: 600;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+  <h1 data-pt="Solicitação de Férias" data-en="Vacation Request">Solicitação de Férias</h1>
+  <div>
+    <button class="toggle-lang" id="toggleLang">EN</button>
+    <label class="dark-mode-toggle" for="darkModeToggle" data-pt="Modo escuro" data-en="Dark mode">
+      <input type="checkbox" id="darkModeToggle" />
+      <span id="darkModeLabel">Modo escuro</span>
+    </label>
+  </div>
+</header>
+
+<form id="formFerias" novalidate>
+  <label for="tipoUsuario" data-pt="Tipo de usuário" data-en="User Type">Tipo de usuário</label>
+  <select id="tipoUsuario" required>
+    <option value="" disabled selected data-pt="Selecione" data-en="Select">Selecione</option>
+    <option value="colaborador" data-pt="Colaborador" data-en="Employee">Colaborador</option>
+    <option value="estagiario" data-pt="Estagiário" data-en="Intern">Estagiário</option>
+    <option value="gerente" data-pt="Gerente" data-en="Manager">Gerente</option>
+  </select>
+
+  <label for="inicioPeriodo" data-pt="Início do período aquisitivo" data-en="Start of acquisition period">Início do período aquisitivo</label>
+  <input type="date" id="inicioPeriodo" required />
+
+  <label class="checkbox-label">
+    <input type="checkbox" id="venderFerias" />
+    <span data-pt="Gostaria de vender férias?" data-en="Would you like to sell vacation?">Gostaria de vender férias?</span>
+  </label>
+
+  <label for="diasVenda" data-pt="Quantos dias gostaria de vender?" data-en="How many days would you like to sell?">Quantos dias gostaria de vender?</label>
+  <input type="number" id="diasVenda" min="1" max="30" disabled />
+
+  <label class="checkbox-label">
+    <input type="checkbox" id="feriasColetivas" />
+    <span data-pt="Férias coletivas?" data-en="Collective vacation?">Férias coletivas?</span>
+  </label>
+
+  <div class="error hidden" id="errorMsg"></div>
+
+  <button type="submit" id="btnSubmit" data-pt="Próximo" data-en="Next">Próximo</button>
+</form>
+</div>
+
+<script>
+  (() => {
+    const feriadosNacionais = [
+      "01-01", // Confraternização Universal
+      "04-21", // Tiradentes
+      "05-01", // Dia do Trabalhador
+      "09-07", // Independência do Brasil
+      "10-12", // Nossa Senhora Aparecida
+      "11-02", // Finados
+      "11-15", // Proclamação da República
+      "12-25"  // Natal
+    ];
+
+    const form = document.getElementById("formFerias");
+    const tipoUsuario = document.getElementById("tipoUsuario");
+    const inicioPeriodo = document.getElementById("inicioPeriodo");
+    const venderFerias = document.getElementById("venderFerias");
+    const diasVenda = document.getElementById("diasVenda");
+    const feriasColetivas = document.getElementById("feriasColetivas");
+    const errorMsg = document.getElementById("errorMsg");
+
+    const toggleLangBtn = document.getElementById("toggleLang");
+    const darkModeToggle = document.getElementById("darkModeToggle");
+    const darkModeLabel = document.getElementById("darkModeLabel");
+
+    let currentLang = "pt";
+
+    // Troca idioma
+    function switchLang() {
+      const elements = document.querySelectorAll("[data-pt]");
+      currentLang = currentLang === "pt" ? "en" : "pt";
+
+      elements.forEach(el => {
+        const ptText = el.getAttribute("data-pt");
+        const enText = el.getAttribute("data-en");
+        el.textContent = currentLang === "pt" ? ptText : enText;
+      });
+
+      toggleLangBtn.textContent = currentLang === "pt" ? "EN" : "PT";
+      darkModeLabel.textContent = currentLang === "pt" ? "Modo escuro" : "Dark mode";
+
+      // Ajusta placeholder da opção default do select
+      const select = document.getElementById("tipoUsuario");
+      select.options[0].textContent = currentLang === "pt" ? "Selecione" : "Select";
+
+      // Placeholder do input diasVenda
+      diasVenda.placeholder = currentLang === "pt" ? "Digite a quantidade" : "Enter the amount";
+
+      // Botão
+      document.getElementById("btnSubmit").textContent = currentLang === "pt" ? "Próximo" : "Next";
+
+      // Limpa mensagens de erro
+      errorMsg.textContent = "";
+      errorMsg.classList.add("hidden");
+    }
+
+    toggleLangBtn.addEventListener("click", switchLang);
+
+    // Dark mode toggle
+    darkModeToggle.addEventListener("change", () => {
+      if (darkModeToggle.checked) {
+        document.body.classList.remove("light-mode");
+      } else {
+        document.body.classList.add("light-mode");
+      }
+    });
+
+    // Habilitar/desabilitar input diasVenda
+    venderFerias.addEventListener("change", () => {
+      diasVenda.disabled = !venderFerias.checked;
+      if (!venderFerias.checked) diasVenda.value = "";
+    });
+
+    // Validação para data - não pode iniciar 2 dias antes de fim de semana ou feriado nacional + inserido manualmente
+    function isInvalidStartDate(date) {
+      // date: Date object
+      // 1) Não pode iniciar 2 dias antes de fim de semana
+      // 2) Não pode iniciar 2 dias antes de feriado nacional ou feriado manual
+
+      function formatMMDD(d) {
+        return ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      }
+
+      // fim de semana = sábado (6), domingo (0)
+      // Verificar se o dia da data +1 ou +2 é fim de semana
+      for (let i = 1; i <= 2; i++) {
+        let checkDate = new Date(date);
+        checkDate.setDate(checkDate.getDate() + i);
+        let day = checkDate.getDay();
+        if (day === 6 || day === 0) return true;
+      }
+
+      // Verificar se +1 ou +2 é feriado nacional
+      for (let i = 1; i <= 2; i++) {
+        let checkDate = new Date(date);
+        checkDate.setDate(checkDate.getDate() + i);
+        let formatted = formatMMDD(checkDate);
+        if (feriadosNacionais.includes(formatted)) return true;
+      }
+
+      return false;
+    }
+
+    // Validar ao enviar formulário
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      errorMsg.classList.add("hidden");
+      errorMsg.textContent = "";
+
+      if (!tipoUsuario.value) {
+        errorMsg.textContent = currentLang === "pt" ? "Selecione o tipo de usuário." : "Select user type.";
+        errorMsg.classList.remove("hidden");
+        return;
+      }
+
+      if (!inicioPeriodo.value) {
+        errorMsg.textContent = currentLang === "pt" ? "Informe o início do período aquisitivo." : "Enter the start of acquisition period.";
+        errorMsg.classList.remove("hidden");
+        return;
+      }
+
+      let dataInicio = new Date(inicioPeriodo.value + "T00:00:00");
+
+      if (isInvalidStartDate(dataInicio)) {
+        errorMsg.textContent = currentLang === "pt" ? "A data não pode iniciar 2 dias antes de final de semana ou feriado." : "The date cannot start 2 days before weekend or holiday.";
+        errorMsg.classList.remove("hidden");
+        return;
+      }
+
+      if (venderFerias.checked) {
+        const dias = parseInt(diasVenda.value);
+        if (isNaN(dias) || dias < 1 || dias > 30) {
+          errorMsg.textContent = currentLang === "pt" ? "Informe uma quantidade válida de dias para vender (1-30)." : "Enter a valid number of days to sell (1-30).";
+          errorMsg.classList.remove("hidden");
+          return;
+        }
+      }
+
+      // Se chegou aqui está válido
+      // Aqui seria o lugar para ir para a próxima página, mas por enquanto só alert
+      alert(currentLang === "pt"
+        ? "Dados válidos! Próxima etapa em breve..."
+        : "Valid data! Next step soon...");
+    });
+
+    // Inicialização
+    switchLang();
+
+    // Começar em dark mode ativo
+    darkModeToggle.checked = true;
+    document.body.classList.remove("light-mode");
+
+  })();
+</script>
+</body>
+</html>
