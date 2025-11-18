@@ -282,20 +282,509 @@
       }
 
       // Se chegou aqui está válido
-      // Aqui seria o lugar para ir para a próxima página, mas por enquanto só alert
-      alert(currentLang === "pt"
-        ? "Dados válidos! Próxima etapa em breve..."
-        : "Valid data! Next step soon...");
+      <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora de Férias — Etapa 2</title>
+<style>
+  :root { --accent: #f44336; --bg:#121212; --fg:#eee; --card:#1e1e1e; }
+  body { font-family: "Segoe UI", Tahoma, sans-serif; margin:0; background:var(--bg); color:var(--fg); padding:20px; }
+  .container { max-width:980px; margin:0 auto; display:grid; grid-template-columns: 1fr 380px; gap:20px; }
+  .card { background:var(--card); border-radius:10px; padding:16px; box-shadow:0 6px 18px rgba(0,0,0,0.5); }
+  h1 { color:var(--accent); margin:0 0 12px 0; }
+  label { display:block; margin-top:10px; font-weight:600; }
+  input, select { width:100%; padding:8px 10px; border-radius:6px; border:1px solid rgba(255,255,255,0.06); background:transparent; color:inherit; }
+  .row { display:flex; gap:8px; }
+  button { padding:10px 12px; border-radius:8px; border:none; background:var(--accent); color:white; font-weight:700; cursor:pointer; }
+  .small { font-size:0.9rem; color:#ccc; margin-top:6px; }
+  .muted { color:#bbb; font-size:0.9rem; }
+  .result { margin-top:12px; padding:12px; background:rgba(255,255,255,0.03); border-radius:8px; }
+  .ok { color:#8ef08e; font-weight:700; }
+  .warn { color:#ffd36b; font-weight:700; }
+  .err { color:#ff6b6b; font-weight:700; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tab { padding:8px 12px; border-radius:8px; cursor:pointer; background:rgba(255,255,255,0.02); }
+  .tab.active { background:var(--accent); color:#fff; }
+  textarea { width:100%; min-height:80px; background:transparent; color:inherit; border:1px solid rgba(255,255,255,0.05); padding:8px; border-radius:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  td, th { padding:8px; border-bottom:1px dashed rgba(255,255,255,0.03); text-align:left; }
+  .hint { font-size:0.9rem; color:#cfcfcf; }
+  .compact { font-size:0.9rem; }
+  @media (max-width:900px){ .container{ grid-template-columns: 1fr; } .card{ margin-bottom:12px; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div>
+    <div class="card">
+      <h1>Calculadora de Férias</h1>
+      <div class="muted">Mistura: cálculo automático • simulador • guia de regras</div>
+
+      <!-- Formulário principal (prefill com sessionStorage se disponível) -->
+      <div id="mainForm">
+        <label>Tipo de usuário</label>
+        <select id="tipoUsuario">
+          <option value="">-- selecione --</option>
+          <option value="colaborador">Colaborador</option>
+          <option value="gerente">Gerente</option>
+          <option value="estagiario">Estagiário</option>
+        </select>
+
+        <label>Data de início do período aquisitivo</label>
+        <input type="date" id="inicioPeriodo2" />
+
+        <div class="row" style="margin-top:8px;">
+          <label style="flex:1;">
+            <input type="checkbox" id="venderFerias2" /> Vender férias (abono)
+          </label>
+          <label style="flex:1;">
+            <input type="checkbox" id="feriasColetivas2" /> Férias coletivas
+          </label>
+        </div>
+
+        <label>Qtd dias para vender (se aplicável)</label>
+        <input type="number" id="diasVenda2" min="0" max="30" disabled />
+
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button id="calcAuto">Calcular opções</button>
+          <button id="abrirSim">Abrir simulador</button>
+          <button id="guiaBtn">Abrir guia</button>
+        </div>
+
+        <div class="result" id="resumoAuto" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- Simulador / Editor -->
+    <div class="card" id="simCard" style="display:none; margin-top:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Simulador de Parcelamento</strong>
+        <button id="fecharSim" style="background:#666;padding:6px 8px;">Fechar</button>
+      </div>
+      <div class="small">Monte aqui os períodos que você quer tirar e eu valido as regras.</div>
+
+      <label style="margin-top:10px;">Nº de períodos</label>
+      <select id="numPeriods">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3" selected>3</option>
+        <option value="4">4</option>
+      </select>
+
+      <label style="margin-top:10px;">Distribuição dos dias (soma deve dar 30 ou seu saldo)</label>
+      <div id="periodInputs" class="compact"></div>
+
+      <div style="margin-top:12px;">
+        <button id="validSim">Validar solicitação</button>
+      </div>
+      <div id="simResult" class="result" style="display:none;"></div>
+    </div>
+
+    <!-- Guia / explicações -->
+    <div class="card" id="guiaCard" style="display:none; margin-top:12px;">
+      <strong>Guia interativo</strong>
+      <div class="small">Clique nas regras para ver explicação / exemplos.</div>
+      <div style="margin-top:12px;">
+        <button class="ruleBtn" data-rule="parcelamento">Parcelamento: geral (até 3x, 1 período ≥ 14)</button>
+        <button class="ruleBtn" data-rule="gerentes" style="margin-left:8px;">Gerentes (até 4x, ≥7 dias)</button>
+        <button class="ruleBtn" data-rule="abono" style="margin-left:8px;">Abono pecuniário (até 10 dias)</button>
+        <button class="ruleBtn" data-rule="coletivas" style="margin-left:8px;">Férias coletivas</button>
+        <div id="ruleExp" class="hint" style="margin-top:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel lateral resumo / ações -->
+  <div>
+    <div class="card">
+      <strong>Resumo rápido</strong>
+      <div id="sideSummary" class="compact" style="margin-top:8px;">
+        Sem dados. Volte e clique <em>Calcular opções</em>.
+      </div>
+      <hr style="opacity:0.08;margin:12px 0;">
+      <div>
+        <button id="downloadSummary">Baixar resumo (JSON)</button>
+        <div class="small" style="margin-top:8px;">Exporta as opções geradas para anexar à solicitação.</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <strong>Notas rápidas</strong>
+      <ul class="small">
+        <li>Solicitação mínima: 15 dias de antecedência.</li>
+        <li>Comunicação (empresa → colaborador): mínimo 30 dias.</li>
+        <li>Não iniciar 2 dias antes de feriado/repouso semanal.</li>
+        <li>Estagiários: recesso de 30 dias; sem abono pecuniário.</li>
+        <li>Férias coletivas: mínimo 10 dias por centro de custo.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------------------------
+  // Utilitários e regras
+  // ---------------------------
+  const feriados = ["01-01","04-21","05-01","09-07","10-12","11-02","11-15","12-25"];
+  const byId = id => document.getElementById(id);
+  const tipoUsuarioEl = byId("tipoUsuario");
+  const inicioPeriodoEl = byId("inicioPeriodo2");
+  const venderFeriasEl = byId("venderFerias2");
+  const feriasColetivasEl = byId("feriasColetivas2");
+  const diasVendaEl = byId("diasVenda2");
+  const resumoAutoEl = byId("resumoAuto");
+  const sideSummary = byId("sideSummary");
+  const calcAutoBtn = byId("calcAuto");
+  const abrirSimBtn = byId("abrirSim");
+  const guiaBtn = byId("guiaBtn");
+  const simCard = byId("simCard");
+  const guiaCard = byId("guiaCard");
+  const fecharSimBtn = byId("fecharSim");
+  const numPeriodsEl = byId("numPeriods");
+  const periodInputs = byId("periodInputs");
+  const validSimBtn = byId("validSim");
+  const simResult = byId("simResult");
+  const ruleExp = byId("ruleExp");
+  const downloadSummary = byId("downloadSummary");
+
+  // Ler dados salvos (sessionStorage)
+  function loadSaved() {
+    try {
+      const raw = sessionStorage.getItem("feriasForm");
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch(e) { return null; }
+  }
+
+  function formatDateISO(d) {
+    const D = new Date(d);
+    return D.toLocaleDateString();
+  }
+
+  function daysBetween(a,b){
+    const A = new Date(a); const B = new Date(b);
+    A.setHours(0,0,0,0); B.setHours(0,0,0,0);
+    return Math.round((B-A)/(1000*60*60*24));
+  }
+
+  function isTwoDaysBeforeWeekendOrHoliday(dateStr) {
+    const date = new Date(dateStr + "T00:00:00");
+    for (let i=1;i<=2;i++){
+      let c = new Date(date); c.setDate(c.getDate()+i);
+      const day = c.getDay();
+      if (day===6||day===0) return true;
+      const mmdd = ("0"+(c.getMonth()+1)).slice(-2) + "-" + ("0"+c.getDate()).slice(-2);
+      if (feriados.includes(mmdd)) return true;
+    }
+    return false;
+  }
+
+  // Regras centrais (resumo)
+  function buildOptions(data) {
+    // data: { tipoUsuario, inicioPeriodo, venderFerias, diasVenda, feriasColetivas }
+    const tipo = data.tipoUsuario;
+    const options = {};
+    const totalDays = (tipo === "estagiario") ? 30 : 30; // base 30 dias
+    options.totalDays = totalDays;
+
+    // parcelamento
+    if (tipo === "gerente") {
+      options.maxPeriods = 4;
+      options.minDaysPerPeriod = 7;
+      options.note = "Gerente: pode parcelar até 4 vezes com mínimo 7 dias cada (com aditivo).";
+    } else if (tipo === "estagiario") {
+      options.maxPeriods = 2; // regra do recesso permite quebra em 2
+      options.minDaysPerPeriod = 1; // we'll explain preferencial escolar
+      options.note = "Estagiário: recesso de 30 dias, proporcional se <1 ano. Pode quebrar em 2 períodos.";
+    } else {
+      options.maxPeriods = 3;
+      options.minDaysPerPeriod = 1; // rule: one period must be >=14 later validated
+      options.note = "Parcelamento: até 3 vezes (um dos períodos deve ser >= 14 dias).";
+      options.minOnePeriod14 = true;
+    }
+
+    // abono (venda)
+    if (tipo === "estagiario") {
+      options.canSell = false;
+    } else {
+      options.canSell = true;
+      options.maxSellDays = 10; // abono pecuniário até 10 dias
+    }
+
+    // coletivas
+    options.collective = !!data.feriasColetivas;
+    if (options.collective) {
+      options.collectiveMinDays = 10;
+    }
+
+    // antecedência
+    options.minRequestDays = 15;
+    options.employerNotifyDays = 30;
+
+    // invalid start date rule
+    options.noStartWithin2DaysBeforeWeekendOrHoliday = true;
+
+    return options;
+  }
+
+  // Atualiza UI lateral
+  function updateSideSummary(data, options) {
+    if (!data) { sideSummary.innerHTML = "Sem dados. Volte e clique <em>Calcular opções</em>."; return; }
+    sideSummary.innerHTML = `
+      <div><strong>Tipo:</strong> ${data.tipoUsuario}</div>
+      <div><strong>Início período:</strong> ${formatDateISO(data.inicioPeriodo)}</div>
+      <div><strong>Total dias (base):</strong> ${options.totalDays}</div>
+      <div><strong>Parcelamento permitido:</strong> até ${options.maxPeriods} períodos</div>
+      <div><strong>Abono (venda):</strong> ${options.canSell ? "Sim (até "+options.maxSellDays+" dias)" : "Não permitido"}</div>
+      <div class="small" style="margin-top:8px;">${options.note || ""}</div>
+    `;
+  }
+
+  // Monta resumo automático (legível)
+  function showAutomatic(data) {
+    const options = buildOptions(data);
+    let html = `<div><strong>Opções geradas automaticamente</strong></div>`;
+    html += `<div class="muted" style="margin-top:8px;">Base de cálculo: 30 dias (ou proporcional para estagiário).</div>`;
+    html += `<table><tr><th>Item</th><th>Resultado</th></tr>`;
+    html += `<tr><td>Total de dias</td><td>${options.totalDays} dias</td></tr>`;
+    html += `<tr><td>Parcelamento</td><td>Até ${options.maxPeriods} períodos</td></tr>`;
+    if (!data.tipoUsuario || data.tipoUsuario === "colaborador") {
+      html += `<tr><td>Regra especial</td><td>Ao parcelar em até 3x, um período deve ser ≥ 14 dias (lei 13.467/2017).</td></tr>`;
+    }
+    if (options.minDaysPerPeriod) {
+      html += `<tr><td>Mínimo por período</td><td>${options.minDaysPerPeriod} dias (quando aplicável)</td></tr>`;
+    }
+    html += `<tr><td>Abono pecuniário</td><td>${options.canSell ? "Permitido (até "+options.maxSellDays+" dias)" : "Não permitido"}</td></tr>`;
+    if (options.collective) {
+      html += `<tr><td>Férias coletivas</td><td>Mínimo ${options.collectiveMinDays} dias — regras específicas aplicam-se.</td></tr>`;
+    }
+    html += `</table>`;
+
+    // Validações imediatas (antecedência e início próximo de fim de semana/feriado)
+    const today = new Date(); today.setHours(0,0,0,0);
+    const start = new Date(data.inicioPeriodo + "T00:00:00");
+    const diff = daysBetween(today,start);
+    if (diff < 15) {
+      html += `<div class="warn" style="margin-top:8px;">Atenção: a solicitação deve ser feita com pelo menos ${options.minRequestDays} dias de antecedência (faltam ${15-diff} dias).</div>`;
+    }
+    if (isTwoDaysBeforeWeekendOrHoliday(data.inicioPeriodo)) {
+      html += `<div class="err" style="margin-top:8px;">Erro: a data escolhida inicia 2 dias antes de final de semana ou feriado — escolha outra data.</div>`;
+    }
+
+    resumoAutoEl.innerHTML = html; resumoAutoEl.style.display = "block";
+    updateSideSummary(data, options);
+    // salvar último resumo
+    sessionStorage.setItem("feriasCalcResult", JSON.stringify({data,options,generatedAt:new Date().toISOString()}));
+  }
+
+  // ---------- Simulador ----------
+  function openSimulator() {
+    simCard.style.display = "block";
+    guiaCard.style.display = "none";
+    buildPeriodInputs();
+  }
+  function closeSimulator() {
+    simCard.style.display = "none";
+  }
+
+  function buildPeriodInputs() {
+    const n = parseInt(numPeriodsEl.value);
+    periodInputs.innerHTML = "";
+    for (let i=1;i<=n;i++){
+      const div = document.createElement("div");
+      div.style.display = "flex"; div.style.gap = "8px"; div.style.marginTop = "6px";
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.min = "0"; inp.placeholder = `dias período ${i}`; inp.className = "pperiod"; inp.style.flex = "1";
+      const label = document.createElement("div"); label.textContent = "dias";
+      div.appendChild(inp); div.appendChild(label);
+      periodInputs.appendChild(div);
+    }
+  }
+
+  numPeriodsEl.addEventListener("change", buildPeriodInputs);
+
+  function validateSimulation(data, periodsArr) {
+    // returns { ok:boolean, messages:[] }
+    const out = { ok:true, messages:[] };
+    const options = buildOptions(data);
+    const total = periodsArr.reduce((s,n)=>s+Number(n||0),0);
+    if (total !== options.totalDays) {
+      out.ok = false;
+      out.messages.push(`A soma dos períodos (${total}) deve ser igual ao total de dias (${options.totalDays}).`);
+    }
+    // rules per user type
+    if (data.tipoUsuario === "estagiario") {
+      if (periodsArr.length > options.maxPeriods) {
+        out.ok = false; out.messages.push(`Estagiário: máxima de ${options.maxPeriods} períodos.`);
+      }
+      // estagiario cannot sell
+    } else if (data.tipoUsuario === "gerente") {
+      if (periodsArr.length > options.maxPeriods) {
+        out.ok = false; out.messages.push(`Gerente: máxima de ${options.maxPeriods} períodos.`);
+      }
+      for (let p of periodsArr) {
+        if (Number(p) < options.minDaysPerPeriod) {
+          out.ok = false; out.messages.push(`Cada período deve ter no mínimo ${options.minDaysPerPeriod} dias.`);
+          break;
+        }
+      }
+    } else { // colaborador comum
+      if (periodsArr.length > options.maxPeriods) {
+        out.ok = false; out.messages.push(`Máximo de ${options.maxPeriods} períodos para colaboradores.`);
+      }
+      // must have at least one period >=14 if >1 period and maxPeriods==3
+      if (periodsArr.length > 1 && options.minOnePeriod14) {
+        const has14 = periodsArr.some(p => Number(p) >= 14);
+        if (!has14) {
+          out.ok = false; out.messages.push("Ao parcelar, pelo menos um dos períodos precisa ser igual ou superior a 14 dias.");
+        }
+      }
+    }
+
+    // abono check
+    if (data.venderFerias && data.diasVenda > 0) {
+      if (!options.canSell) {
+        out.ok = false; out.messages.push("Abono pecuniário não é permitido para este tipo de usuário.");
+      } else if (data.diasVenda > options.maxSellDays) {
+        out.ok = false; out.messages.push(`Máximo de ${options.maxSellDays} dias para abono.`);
+      } else {
+        out.messages.push(`O abono de ${data.diasVenda} dias será convertido para pagamento (adicional 1/3 sobre o valor).`);
+      }
+    }
+
+    // coletivas check
+    if (data.feriasColetivas) {
+      if (options.collectiveMinDays && options.totalDays < options.collectiveMinDays) {
+        out.ok = false; out.messages.push(`Férias coletivas exigem, por regra da empresa, mínimo de ${options.collectiveMinDays} dias.`);
+      } else out.messages.push("Férias coletivas – verifique convenção coletiva local e comunicação prévia.");
+    }
+
+    // start date rule
+    if (isTwoDaysBeforeWeekendOrHoliday(data.inicioPeriodo)) {
+      out.ok = false; out.messages.push("A data selecionada inicia 2 dias antes de feriado/fim de semana — inválida.");
+    }
+
+    return out;
+  }
+
+  // ---------- Guia / regras ----------
+  const ruleTexts = {
+    parcelamento: `Parcelamento — Regra geral: até 3 períodos (lei 13.467/2017). Quando parcelado, pelo menos um período deve ser igual ou superior a 14 dias. Ex.: 14 + 8 + 8 = 30.`,
+    gerentes: `Gerentes — Podem parcelar até 4 vezes (com aditivo assinado) e cada período deve ser de no mínimo 7 dias corridos.`,
+    abono: `Abono pecuniário — Conversão de até 10 dias de férias em dinheiro (1/3 adicional). Deve ser solicitado na primeira solicitação do período aquisitivo quando houver parcelamento.`,
+    coletivas: `Férias coletivas — Devem contemplar todos os colaboradores de um centro de custo por, no mínimo, 10 dias. Admitidos com <12 meses podem ter saldo quitado e o restante pago como licença remunerada. Verificar convenção local (dias como 25/12 e 01/01 podem ser excluídos).`
+  };
+
+  // ---------------------------
+  // Eventos e inicialização
+  // ---------------------------
+  function prefillFromSession() {
+    const saved = loadSaved();
+    if (!saved) return;
+    if (saved.tipoUsuario) tipoUsuarioEl.value = saved.tipoUsuario;
+    if (saved.inicioPeriodo) inicioPeriodoEl.value = saved.inicioPeriodo;
+    venderFeriasEl.checked = !!saved.venderFerias;
+    feriasColetivasEl.checked = !!saved.feriasColetivas;
+    diasVendaEl.disabled = !saved.venderFerias;
+    diasVendaEl.value = saved.diasVenda || 0;
+  }
+
+  // eventos UI
+  venderFeriasEl.addEventListener("change", () => {
+    diasVendaEl.disabled = !venderFeriasEl.checked;
+    if (!venderFeriasEl.checked) diasVendaEl.value = "";
+  });
+
+  calcAutoBtn.addEventListener("click", () => {
+    // gather data
+    const data = {
+      tipoUsuario: tipoUsuarioEl.value,
+      inicioPeriodo: inicioPeriodoEl.value,
+      venderFerias: venderFeriasEl.checked,
+      diasVenda: Number(diasVendaEl.value || 0),
+      feriasColetivas: feriasColetivasEl.checked
+    };
+    if (!data.tipoUsuario || !data.inicioPeriodo) {
+      resumoAutoEl.style.display = "block";
+      resumoAutoEl.innerHTML = `<div class="err">Preencha tipo de usuário e início do período antes de calcular.</div>`;
+      return;
+    }
+    showAutomatic(data);
+  });
+
+  abrirSimBtn.addEventListener("click", () => {
+    // ensure data exists
+    prefillForSimFromForm();
+    openSimulator();
+  });
+
+  fecharSimBtn.addEventListener("click", closeSimulator);
+
+  function prefillForSimFromForm() {
+    // se houver sessionStorage, já veio
+    const saved = loadSaved();
+    if (saved) {
+      tipoUsuarioEl.value = tipoUsuarioEl.value || saved.tipoUsuario;
+      inicioPeriodoEl.value = inicioPeriodoEl.value || saved.inicioPeriodo;
+      venderFeriasEl.checked = venderFeriasEl.checked || saved.venderFerias;
+      diasVendaEl.value = diasVendaEl.value || (saved.diasVenda || "");
+      feriasColetivasEl.checked = feriasColetivasEl.checked || saved.feriasColetivas;
+    }
+    buildPeriodInputs();
+  }
+
+  validSimBtn.addEventListener("click", () => {
+    const savedData = {
+      tipoUsuario: tipoUsuarioEl.value,
+      inicioPeriodo: inicioPeriodoEl.value,
+      venderFerias: venderFeriasEl.checked,
+      diasVenda: Number(diasVendaEl.value || 0),
+      feriasColetivas: feriasColetivasEl.checked
+    };
+    const inputs = Array.from(document.querySelectorAll(".pperiod")).map(i=>Number(i.value||0));
+    const v = validateSimulation(savedData, inputs);
+    simResult.style.display = "block";
+    simResult.innerHTML = "";
+    if (v.ok) {
+      simResult.innerHTML = `<div class="ok">Simulação válida ✅</div><div class="muted" style="margin-top:8px;">Você pode prosseguir com essa distribuição.</div>`;
+      // salvar simulação
+      sessionStorage.setItem("feriasSimulation", JSON.stringify({savedData,periods:inputs,at:new Date().toISOString()}));
+    } else {
+      simResult.innerHTML = `<div class="err">Simulação inválida ❌</div><ul>${v.messages.map(m=>`<li>${m}</li>`).join("")}</ul>`;
+    }
+  });
+
+  // Guia
+  document.querySelectorAll(".ruleBtn").forEach(b=>{
+    b.addEventListener("click", () => {
+      guiaCard.style.display = "block";
+      simCard.style.display = "none";
+      const r = b.getAttribute("data-rule");
+      ruleExp.textContent = ruleTexts[r] || "Regra não encontrada.";
     });
+  });
 
-    // Inicialização
-    switchLang();
+  guiaBtn.addEventListener("click", () => { guiaCard.style.display = "block"; simCard.style.display = "none"; });
 
-    // Começar em dark mode ativo
-    darkModeToggle.checked = true;
-    document.body.classList.remove("light-mode");
+  // download
+  downloadSummary.addEventListener("click", () => {
+    const calc = sessionStorage.getItem("feriasCalcResult");
+    const sim = sessionStorage.getItem("feriasSimulation");
+    const blob = new Blob([JSON.stringify({calc:calc?JSON.parse(calc):null,sim:sim?JSON.parse(sim):null}, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "ferias_summary.json";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  });
 
-  })();
+  // Inicializa
+  prefillFromSession();
+  buildPeriodInputs();
+
+})();
 </script>
 </body>
 </html>
+
